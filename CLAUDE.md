@@ -46,6 +46,7 @@ This document helps Claude Code (and developers) quickly connect to and work wit
 ### Site Information
 - **Name**: Chief Engineer Kyle - Sandbox
 - **Site ID**: `6979ff2feed2ccd851ede3fd`
+- **Home Page ID**: `6979ff30eed2ccd851ede40c`
 - **Sign Up Page ID**: `697a0c172e92ec7735995524`
 
 ### Supabase Configuration
@@ -54,71 +55,140 @@ This document helps Claude Code (and developers) quickly connect to and work wit
 - Dashboard: https://app.supabase.com
 
 ### Form Field IDs
+
+**Sign Up Page (`/sign-up`):**
 - `email-input` - Email (required)
 - `name-input` - Display name (optional)
 - `password-input` - Password (required)
 - `pets-input` - Number field (optional metadata)
 - `signup-button` - Submit button
 
-## Supabase Integration Pattern
+**Home Page (`/` - Login):**
+- `login-email-input` - Email
+- `login-password-input` - Password
+- `login-button` - Submit button
+- `login-message` - Status message display
+- `login-section` - Container for login form (hidden after login)
+- `user-info-section` - Container for user info (shown after login)
+- `user-name-display` - Shows user's name
+- `user-pets-display` - Shows user's pet count
 
-### Adding Authentication Script to Webflow
+## Adding JavaScript to Webflow (IMPORTANT)
 
-The authentication is implemented via an inline script registered in Webflow:
+### ❌ DO NOT USE: Webflow Scripts API
 
-1. **Register the script** (inline, ES6 module):
+The `data_scripts_tool` (inline scripts) hosts files on Webflow's CDN which has **ORB (Opaque Response Blocking)** issues. Newly created scripts fail to load in browsers.
+
 ```javascript
-mcp__webflow__data_scripts_tool
-  actions: [{add_inline_site_script: {
-    site_id: "6979ff2feed2ccd851ede3fd",
-    request: {
-      displayName: "Supabase Auth",
-      sourceCode: "<script type=\"module\">...</script>",
-      version: "1.0.0"
+// DON'T DO THIS - Scripts will fail with ORB errors
+mcp__webflow__data_scripts_tool > add_inline_site_script  // ❌ BROKEN
+```
+
+### ✅ USE: element_builder + jsDelivr CDN
+
+The correct pattern is:
+1. **Host scripts on GitHub** → jsDelivr serves them with proper CORS headers
+2. **Create `<script>` DOM element** via `element_builder` → Bypasses "custom code requires paid plan"
+
+### Step-by-Step: Adding a Script to a Page
+
+**1. Push your script to GitHub:**
+```bash
+git add your-script.js
+git commit -m "Add script"
+git push origin main
+```
+
+**2. Get the jsDelivr URL:**
+```
+https://cdn.jsdelivr.net/gh/kyle-sog/webflow-supabase-auth@main/your-script.js
+```
+
+**3. Switch to the target page in Designer:**
+```javascript
+mcp__webflow__de_page_tool
+  siteId: "6979ff2feed2ccd851ede3fd"
+  actions: [{switch_page: {page_id: "PAGE_ID_HERE"}}]
+```
+
+**4. Get the Body element ID:**
+```javascript
+mcp__webflow__element_tool
+  siteId: "6979ff2feed2ccd851ede3fd"
+  actions: [{get_all_elements: {query: "all", include_style_properties: false}}]
+// Find the element with type: "Body"
+```
+
+**5. Create the script element:**
+```javascript
+mcp__webflow__element_builder
+  siteId: "6979ff2feed2ccd851ede3fd"
+  actions: [{
+    parent_element_id: {component: "PAGE_ID", element: "BODY_ELEMENT_ID"},
+    creation_position: "append",
+    element_schema: {
+      type: "DOM",
+      set_dom_config: {dom_tag: "script"},
+      set_attributes: {attributes: [
+        {name: "type", value: "module"},
+        {name: "src", value: "https://cdn.jsdelivr.net/gh/kyle-sog/webflow-supabase-auth@main/your-script.js"}
+      ]}
     }
-  }}]
+  }]
 ```
 
-2. **Apply to page**:
+**6. Publish the site:**
 ```javascript
-mcp__webflow__data_scripts_tool
-  actions: [{upsert_page_script: {
-    page_id: "697a0c172e92ec7735995524",
-    scripts: [{
-      id: "supabase_auth",
-      version: "1.0.0",
-      location: "footer"
-    }]
-  }}]
+mcp__webflow__data_sites_tool
+  actions: [{publish_site: {site_id: "6979ff2feed2ccd851ede3fd", publishToWebflowSubdomain: true, customDomains: []}}]
 ```
 
-### Code Structure
-The authentication code follows this pattern:
+### Why This Works
+
+| Approach | Works? | Why |
+|----------|--------|-----|
+| Webflow Scripts API | ❌ | ORB blocking on Webflow's CDN |
+| Custom Code (UI) | ❌ | Requires paid Webflow site plan |
+| DOM `<script>` element + jsDelivr | ✅ | No restrictions, proper CORS headers |
+
+### GitHub Repository
+
+- **Repo**: `kyle-sog/webflow-supabase-auth`
+- **SSH**: `git@github-work:kyle-sog/webflow-supabase-auth.git`
+- **jsDelivr base URL**: `https://cdn.jsdelivr.net/gh/kyle-sog/webflow-supabase-auth@main/`
+
+### Current Scripts
+
+| Script | jsDelivr URL | Page |
+|--------|--------------|------|
+| `webflow-auth.js` | `...@main/webflow-auth.js` | Sign Up |
+| `webflow-login.js` | `...@main/webflow-login.js` | Home |
+
+## Code Structure
+
+The authentication scripts follow this pattern:
 ```javascript
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-// Add click handler to signup button
-signUpButton.addEventListener('click', async (e) => {
-  const { data, error } = await supabase.auth.signUp({
-    email: emailInput.value,
-    password: passwordInput.value,
-    options: {
-      data: { name, pets }
-    }
-  });
+document.addEventListener('DOMContentLoaded', async function() {
+  // Get elements by ID
+  // Check for existing session
+  // Add click handlers
+  // Handle auth responses
 });
 ```
 
 ## Important Gotchas
 
-1. **Email Field Required**: Supabase auth requires an email field - can't use username-only
-2. **Element Types**: Use "DivBlock" not "Block" in element_builder
-3. **Site ID Required**: Always pass explicitly - get from `data_sites_tool > list_sites`
-4. **Publishing**: Must include `customDomains: []` array (even if empty)
-5. **Script Limits**: Inline scripts limited to 2000 characters
+1. **DO NOT use Webflow Scripts API** - It has ORB blocking issues. Use element_builder + jsDelivr instead (see above)
+2. **Email Field Required**: Supabase auth requires an email field - can't use username-only
+3. **Element Types**: Use "DivBlock" not "Block" in element_builder
+4. **Site ID Required**: Always pass explicitly - get from `data_sites_tool > list_sites`
+5. **Publishing**: Must include `customDomains: []` array (even if empty)
 6. **ES6 Modules**: Use `type="module"` for import statements
 7. **Element IDs**: Input fields need `id` attributes for JavaScript targeting
+8. **jsDelivr Caching**: Changes may take a few minutes to propagate; use purge URL if needed
 
 ## Quick Reference Commands
 
@@ -152,30 +222,36 @@ mcp__webflow__data_sites_tool
 
 ## Testing the Integration
 
-1. **Open Designer Link**: Get authorization link and click it
-2. **View Sign Up Page**: Navigate to /sign-up on published site
-3. **Test Signup Flow**:
-   - Fill in: email, name, password, pets
-   - Click "Sign Up"
-   - Should see success message
-   - Check email for confirmation link
-   - Verify user appears in Supabase dashboard
+### Test Sign Up (`/sign-up`):
+1. Fill in: email, name, password, pets
+2. Click "Sign Up"
+3. Should see success message
+4. Check email for confirmation link
+5. Verify user appears in Supabase dashboard
+
+### Test Login (`/`):
+1. Enter email and password for existing confirmed user
+2. Click "Log In"
+3. Login section should hide
+4. User info section should show with name and pet count
 
 ## Files in This Project
 
 - `.env` - Supabase credentials (safe to commit - public keys)
-- `webflow-auth.js` - Full authentication code (reference/documentation)
+- `webflow-auth.js` - Sign up script (served via jsDelivr)
+- `webflow-login.js` - Login script (served via jsDelivr)
 - `supabase/config.toml` - Local Supabase configuration
 - `README.md` - User-facing setup instructions
 - `CLAUDE.md` - This file (Claude Code integration guide)
+- `TODO.md` - Development tasks and notes
 
 ## Notes
 
 - The Supabase anon key is public by design - it's meant for client-side use
 - Email confirmation is enabled by default in Supabase
-- The actual script running on Webflow is the minified version in their CDN
-- To update the script, register a new version and update the page script reference
-- Current working script version: `supabase_auth_v4` (v4.0.0)
+- Scripts are hosted on GitHub and served via jsDelivr CDN
+- To update a script: edit locally → commit → push to GitHub → jsDelivr auto-updates (may need cache purge)
+- **Cache purge**: `https://purge.jsdelivr.net/gh/kyle-sog/webflow-supabase-auth@main/filename.js`
 
 ## Important: Email Enumeration Prevention (Security Feature)
 
