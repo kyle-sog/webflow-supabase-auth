@@ -1,0 +1,11 @@
+# Node modules
+node_modules/
+package-lock.json
+
+# Supabase
+supabase/.branches
+supabase/.temp
+
+# OS
+.DS_Store
+Thumbs.db

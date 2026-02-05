@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__webflow__data_sites_tool",
+      "mcp__webflow__webflow_guide_tool",
+      "mcp__webflow__ask_webflow_ai",
+      "WebSearch",
+      "mcp__webflow__de_page_tool",
+      "mcp__webflow__element_tool",
+      "mcp__webflow__element_builder",
+      "Bash(webflow:*)"
+    ]
+  }
+}
