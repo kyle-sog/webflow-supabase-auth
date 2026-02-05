@@ -8,7 +8,11 @@
       "mcp__webflow__de_page_tool",
       "mcp__webflow__element_tool",
       "mcp__webflow__element_builder",
-      "Bash(webflow:*)"
+      "Bash(webflow:*)",
+      "WebFetch(domain:developers.webflow.com)",
+      "mcp__webflow__data_pages_tool",
+      "mcp__webflow__data_scripts_tool",
+      "mcp__webflow__element_snapshot_tool"
     ]
   }
 }

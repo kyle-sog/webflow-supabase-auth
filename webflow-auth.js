@@ -19,25 +19,28 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // ==================== FORM HANDLING ====================
 document.addEventListener('DOMContentLoaded', function() {
-  // Get the form element
-  // TODO: Update this selector to match your Webflow form
-  const signUpForm = document.querySelector('[data-form="signup"]');
+  // Get the input fields by their IDs
+  const emailInput = document.getElementById('email-input');
+  const nameInput = document.getElementById('name-input');
+  const passwordInput = document.getElementById('password-input');
+  const petsInput = document.getElementById('pets-input');
+  const signUpButton = document.getElementById('signup-button');
 
-  if (!signUpForm) {
-    console.error('Sign up form not found. Make sure to add data-form="signup" attribute to your form.');
+  if (!emailInput || !passwordInput || !signUpButton) {
+    console.error('Required form elements not found. Make sure email-input, password-input, and signup-button exist.');
     return;
   }
 
-  // Prevent default Webflow form submission
-  signUpForm.addEventListener('submit', async function(e) {
+  // Add click handler to the sign up button
+  signUpButton.addEventListener('click', async function(e) {
     e.preventDefault();
     e.stopPropagation();
 
     // Get form field values
-    // TODO: Update these selectors to match your Webflow input field names/IDs
-    const email = signUpForm.querySelector('[name="email"]')?.value;
-    const password = signUpForm.querySelector('[name="password"]')?.value;
-    const name = signUpForm.querySelector('[name="name"]')?.value; // Optional
+    const email = emailInput.value.trim();
+    const name = nameInput?.value.trim() || '';
+    const password = passwordInput.value;
+    const pets = petsInput?.value || 0;
 
     // Basic validation
     if (!email || !password) {
@@ -50,11 +53,17 @@ document.addEventListener('DOMContentLoaded', function() {
       return;
     }
 
+    // Validate email format
+    if (!email.includes('@') || !email.includes('.')) {
+      showMessage('Please enter a valid email address.', 'error');
+      return;
+    }
+
     // Show loading state
-    const submitButton = signUpForm.querySelector('[type="submit"]');
-    const originalButtonText = submitButton.textContent;
-    submitButton.textContent = 'Creating account...';
-    submitButton.disabled = true;
+    const originalButtonText = signUpButton.textContent;
+    signUpButton.textContent = 'Creating account...';
+    signUpButton.style.pointerEvents = 'none';
+    signUpButton.style.opacity = '0.6';
 
     try {
       // Create user account with Supabase
@@ -63,7 +72,8 @@ document.addEventListener('DOMContentLoaded', function() {
         password: password,
         options: {
           data: {
-            name: name || null
+            name: name,
+            pets: parseInt(pets) || 0
           }
         }
       });
@@ -75,7 +85,10 @@ document.addEventListener('DOMContentLoaded', function() {
       showMessage('Account created successfully! Please check your email to verify your account.', 'success');
 
       // Clear the form
-      signUpForm.reset();
+      emailInput.value = '';
+      if (nameInput) nameInput.value = '';
+      passwordInput.value = '';
+      if (petsInput) petsInput.value = '';
 
       // Optional: Redirect to a success page or dashboard
       // setTimeout(() => {
@@ -87,17 +100,15 @@ document.addEventListener('DOMContentLoaded', function() {
       showMessage(error.message || 'An error occurred. Please try again.', 'error');
     } finally {
       // Reset button state
-      submitButton.textContent = originalButtonText;
-      submitButton.disabled = false;
+      signUpButton.textContent = originalButtonText;
+      signUpButton.style.pointerEvents = 'auto';
+      signUpButton.style.opacity = '1';
     }
   });
 });
 
 // ==================== HELPER FUNCTIONS ====================
 function showMessage(message, type) {
-  // TODO: Customize this to match your Webflow design
-  // You can style these messages or use Webflow's existing message elements
-
   // Check if there's an existing message div
   let messageDiv = document.querySelector('[data-message="auth"]');
 
@@ -107,11 +118,17 @@ function showMessage(message, type) {
     messageDiv.setAttribute('data-message', 'auth');
     messageDiv.style.padding = '12px 16px';
     messageDiv.style.marginTop = '16px';
+    messageDiv.style.marginBottom = '16px';
     messageDiv.style.borderRadius = '8px';
     messageDiv.style.textAlign = 'center';
+    messageDiv.style.fontFamily = 'system-ui, -apple-system, sans-serif';
+    messageDiv.style.fontSize = '14px';
 
-    const form = document.querySelector('[data-form="signup"]');
-    form.parentNode.insertBefore(messageDiv, form.nextSibling);
+    // Insert after the signup button
+    const signUpButton = document.getElementById('signup-button');
+    if (signUpButton && signUpButton.parentNode) {
+      signUpButton.parentNode.insertBefore(messageDiv, signUpButton.nextSibling);
+    }
   }
 
   // Set message and styling based on type
